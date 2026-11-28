@@ -11,13 +11,28 @@ const TILE_KEYS = [
   { key: 'runtime_sec', arrow: '' },
 ];
 
+const INTER_METHOD_TILE_KEYS = [
+  { key: 'inter_method_chamfer_distance', arrow: '↓' },
+  { key: 'inter_method_f_score', arrow: '↑' },
+  { key: 'inter_method_completeness_pct', arrow: '↑' },
+  { key: 'inter_method_accuracy', arrow: '↑' },
+];
+
 /** Row of 4 small metric tiles (Chamfer down, F-score up, Completeness up, Runtime). */
 export function MethodMetricTiles({ methodKey, classical, neural }) {
   const own = methodKey === 'classical' ? classical : neural;
   if (!own || !own.metrics) return null;
+
+  // Check if we have ground-truth metrics, otherwise use inter-method metrics
+  const hasGroundTruth = isNum(metricOf(own, 'chamfer_distance')) || isNum(metricOf(own, 'f_score'));
+  const hasInterMethod = isNum(metricOf(own, 'inter_method_chamfer_distance'));
+  const keysToUse = hasGroundTruth ? TILE_KEYS : (hasInterMethod ? INTER_METHOD_TILE_KEYS : []);
+
+  if (keysToUse.length === 0) return null;
+
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {TILE_KEYS.map(({ key, arrow }) => {
+      {keysToUse.map(({ key, arrow }) => {
         const v = metricOf(own, key);
         const na = !isNum(v);
         const best = bestMethod(key, metricOf(classical, key), metricOf(neural, key)) === methodKey;

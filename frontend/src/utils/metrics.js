@@ -42,10 +42,35 @@ export const METRICS = {
     key: 'point_count', label: 'Point count', short: 'Points', better: null,
     hint: '', format: (v) => formatInt(v),
   },
+  inter_method_chamfer_distance: {
+    key: 'inter_method_chamfer_distance', label: 'Inter-method Chamfer', short: 'Inter Chamfer', better: 'lower',
+    hint: 'Lower is better (comparison between classical and neural)', format: (v) => formatNumber(v, 4), needsGT: false,
+  },
+  inter_method_f_score: {
+    key: 'inter_method_f_score', label: 'Inter-method F-score', short: 'Inter F-score', better: 'higher',
+    hint: 'Higher is better (comparison between classical and neural)', format: (v) => formatNumber(v, 3), needsGT: false,
+  },
+  inter_method_completeness_pct: {
+    key: 'inter_method_completeness_pct', label: 'Inter-method Completeness', short: 'Inter Compl.', better: 'higher',
+    hint: 'Higher is better (comparison between classical and neural)', format: (v) => formatPercent(v, 1), needsGT: false,
+  },
+  inter_method_accuracy: {
+    key: 'inter_method_accuracy', label: 'Inter-method Accuracy', short: 'Inter Acc.', better: 'higher',
+    hint: 'Higher is better (comparison between classical and neural)', format: (v) => formatNumber(v, 3), needsGT: false,
+  },
+  inter_method_alignment_fitness: {
+    key: 'inter_method_alignment_fitness', label: 'Inter-method Alignment', short: 'Inter Align.', better: 'higher',
+    hint: 'Higher is better (comparison between classical and neural)', format: (v) => formatNumber(v, 3), needsGT: false,
+  },
 };
 
 export const OVERALL_METRIC_KEYS = [
   'chamfer_distance', 'f_score', 'completeness_pct', 'accuracy', 'runtime_sec', 'camera_pose_error_deg',
+];
+
+export const INTER_METHOD_METRIC_KEYS = [
+  'inter_method_chamfer_distance', 'inter_method_f_score', 'inter_method_completeness_pct',
+  'inter_method_accuracy', 'inter_method_alignment_fitness',
 ];
 
 export function isNum(v) {

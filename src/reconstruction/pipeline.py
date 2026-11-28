@@ -35,6 +35,7 @@ from .metrics import (
     align_by_cameras,
     decompose_projection,
     floating_artifact_pct,
+    inter_method_metrics,
     load_reference_points,
     reference_metrics,
 )
@@ -610,11 +611,15 @@ class ReconstructionPipeline:
             except Exception as exc:
                 self.log(f"Could not read the ground-truth model: {exc}", "WARNING")
 
+        # Store point clouds for inter-method comparison
+        method_pcds = {}
+
         for name, res in results.items():
             pcd = res.pop("_pcd", None)
             cams = res.pop("_cams", None)
             if res["status"] != "completed" or pcd is None:
                 continue
+            method_pcds[name] = pcd
             reg = res["registration"] or {}
             metrics = {"chamfer_distance": None, "f_score": None, "completeness_pct": None, "accuracy": None,
                        "camera_pose_error_deg": None, "runtime_sec": res["runtime_sec"],
@@ -658,6 +663,35 @@ class ReconstructionPipeline:
             else:
                 res["metrics_note"] = "Evaluation was disabled for this experiment."
             res["metrics"] = metrics
+
+        # Inter-method comparison when both methods succeed and no ground truth is available
+        if self.opt["run_evaluation"] and ref is None and self.opt["recon_method"] == "both":
+            if "classical" in method_pcds and "neural" in method_pcds:
+                try:
+                    self.log("Computing inter-method comparison (classical vs neural)...")
+                    im_metrics = inter_method_metrics(
+                        method_pcds["classical"], method_pcds["neural"],
+                        label1="classical", label2="neural"
+                    )
+                    # Add inter-method metrics to both results
+                    for name in ("classical", "neural"):
+                        results[name]["metrics"]["inter_method_chamfer_distance"] = im_metrics["chamfer_distance"]
+                        results[name]["metrics"]["inter_method_f_score"] = im_metrics["f_score"]
+                        results[name]["metrics"]["inter_method_completeness_pct"] = im_metrics["completeness_pct"]
+                        results[name]["metrics"]["inter_method_accuracy"] = im_metrics["accuracy"]
+                        results[name]["metrics"]["inter_method_alignment_fitness"] = im_metrics["alignment_fitness"]
+                    results["classical"]["error_histogram"] = im_metrics["error_histogram"]
+                    self.log(f"Inter-method comparison: Chamfer {im_metrics['chamfer_distance']}, "
+                             f"F-score {im_metrics['f_score']} (alignment fitness {im_metrics['alignment_fitness']})")
+                    # Update metrics_note to reflect inter-method comparison
+                    for name in ("classical", "neural"):
+                        results[name]["metrics_note"] = (
+                            "No ground-truth model provided. Chamfer distance, F-score, completeness and accuracy "
+                            "are computed from inter-method comparison (classical vs neural alignment)."
+                        )
+                except Exception as exc:
+                    self.log(f"Inter-method comparison failed: {exc}", "WARNING")
+
         self._end("evaluation", t0)
         return ref is not None
 
@@ -674,7 +708,8 @@ class ReconstructionPipeline:
             w = csv.writer(f)
             keys = ["chamfer_distance", "f_score", "completeness_pct", "accuracy", "camera_pose_error_deg",
                     "runtime_sec", "point_count", "reprojection_error_px", "registration_ratio_pct",
-                    "floating_artifact_pct"]
+                    "floating_artifact_pct", "inter_method_chamfer_distance", "inter_method_f_score",
+                    "inter_method_completeness_pct", "inter_method_accuracy", "inter_method_alignment_fitness"]
             w.writerow(["metric", "classical", "neural"])
             for k in keys:
                 row = [k]

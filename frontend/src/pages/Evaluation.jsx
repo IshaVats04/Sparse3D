@@ -15,7 +15,7 @@ import { jobSubtitle } from '../utils/datasets';
 import { useActiveJobId } from '../hooks/useUpload';
 import { useExperiment } from '../hooks/useExperiment';
 import {
-  METRICS, OVERALL_METRIC_KEYS, collectNotes, formatMetric, isImprovement, isNum, isResultOk, metricOf, pctDelta,
+  METRICS, OVERALL_METRIC_KEYS, INTER_METHOD_METRIC_KEYS, collectNotes, formatMetric, isImprovement, isNum, isResultOk, metricOf, pctDelta,
 } from '../utils/metrics';
 import { formatInt } from '../utils/formatters';
 
@@ -77,10 +77,21 @@ function PerMethodNote({ classical, neural }) {
 function Overall({ job, classical, neural }) {
   const notes = collectNotes({ classical, neural });
   const ok = [['classical', classical], ['neural', neural]].filter(([, r]) => isResultOk(r));
+
+  // Determine which metrics to show
+  const hasGroundTruth = isNum(metricOf(classical, 'chamfer_distance')) || isNum(metricOf(neural, 'chamfer_distance'));
+  const hasInterMethod = isNum(metricOf(classical, 'inter_method_chamfer_distance'));
+  const metricKeys = hasGroundTruth ? OVERALL_METRIC_KEYS : (hasInterMethod ? INTER_METHOD_METRIC_KEYS : ['runtime_sec', 'point_count', 'registration_ratio_pct', 'reprojection_error_px', 'floating_artifact_pct']);
+
   return (
     <div className="space-y-6">
       <PerMethodNote classical={classical} neural={neural} />
-      <MetricGrid keys={OVERALL_METRIC_KEYS} classical={classical} neural={neural} />
+      {!hasGroundTruth && hasInterMethod && (
+        <Alert tone="info" title="Inter-method comparison">
+          No ground-truth model provided. Chamfer distance, F-score, completeness and accuracy are computed from inter-method comparison (classical vs neural alignment).
+        </Alert>
+      )}
+      <MetricGrid keys={metricKeys} classical={classical} neural={neural} />
       {notes.length > 0 && (
         <div className="rounded-lg border border-line bg-ink-800/60 px-4 py-3 text-xs text-slate-400">
           {notes.map((n) => <p key={n}>Note: {n}</p>)}

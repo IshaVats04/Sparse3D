@@ -194,6 +194,46 @@ def reference_metrics(pred, ref, threshold: float = F_SCORE_THRESHOLD,
     }
 
 
+def inter_method_metrics(pcd1, pcd2, label1: str = "method1", label2: str = "method2",
+                         threshold: float = F_SCORE_THRESHOLD) -> Dict[str, Any]:
+    """Compare two reconstructions (e.g., classical vs neural) using Chamfer distance and F-score.
+
+    Aligns pcd2 to pcd1 using FPFH + RANSAC + ICP, then computes symmetric distance metrics.
+    Useful when no ground-truth model is available, to compare different reconstruction methods.
+    """
+    import open3d as o3d
+
+    if len(pcd1.points) < 100 or len(pcd2.points) < 100:
+        raise ValueError(f"Both point clouds must have at least 100 points (got {len(pcd1.points)} and {len(pcd2.points)})")
+
+    # Align pcd2 to pcd1
+    aligned, ref_n, fitness = align_to_reference(pcd2, pcd1)
+
+    # Compute symmetric distances
+    d_12 = np.asarray(aligned.compute_point_cloud_distance(ref_n))   # method2 -> method1
+    d_21 = np.asarray(ref_n.compute_point_cloud_distance(aligned))   # method1 -> method2
+    precision = float((d_12 < threshold).mean())
+    recall = float((d_21 < threshold).mean())
+    f = 0.0 if precision + recall == 0 else 2 * precision * recall / (precision + recall)
+
+    # Error histogram
+    hi = float(max(np.percentile(d_12, 99), 1e-6))
+    counts, edges = np.histogram(np.clip(d_12, 0, hi), bins=8, range=(0.0, hi))
+
+    return {
+        "chamfer_distance": round(float(d_12.mean() + d_21.mean()) / 2.0, 5),
+        "f_score": round(f, 4),
+        "completeness_pct": round(100.0 * recall, 1),
+        "accuracy": round(precision, 4),
+        "alignment_fitness": round(fitness, 3),
+        "alignment": "geometry (FPFH + ICP)",
+        "error_histogram": {"bins": [round(float(e), 5) for e in edges], "counts": [int(c) for c in counts],
+                            "unit": f"{label1} bounding-box diagonal"},
+        "label1": label1,
+        "label2": label2,
+    }
+
+
 def floating_artifact_pct(pcd) -> Optional[float]:
     """Percent of points that are isolated from the main surface (a proxy for floating artifacts).
 

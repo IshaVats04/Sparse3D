@@ -18,7 +18,7 @@ import { useAsync } from '../hooks/useAsync';
 import { listJobs } from '../services/experimentService';
 import { jobSubtitle } from '../utils/datasets';
 import { METHOD_SHORT, SUCCESS_STATUSES } from '../utils/constants';
-import { formatMetric } from '../utils/metrics';
+import { formatMetric, metricOf, isNum } from '../utils/metrics';
 import { titleCase } from '../utils/formatters';
 
 const TABS = [
@@ -109,12 +109,36 @@ export default function Comparison() {
         <div className="mb-6 space-y-4">
           {jobId && exp.error && !job && <ErrorBanner error={exp.error} title="Could not load the experiment" onRetry={exp.refresh} />}
           {job && hasBoth && (
-            <MetricGrid
-              keys={['f_score', 'chamfer_distance', 'completeness_pct', 'runtime_sec']}
-              classical={results.classical}
-              neural={results.neural}
-              className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-            />
+            <>
+              {/* Show ground-truth metrics if available, otherwise show inter-method comparison */}
+              {isNum(metricOf(results.classical, 'chamfer_distance')) || isNum(metricOf(results.neural, 'chamfer_distance')) ? (
+                <MetricGrid
+                  keys={['f_score', 'chamfer_distance', 'completeness_pct', 'runtime_sec']}
+                  classical={results.classical}
+                  neural={results.neural}
+                  className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+                />
+              ) : isNum(metricOf(results.classical, 'inter_method_chamfer_distance')) ? (
+                <>
+                  <Alert tone="info" title="Inter-method comparison">
+                    No ground-truth model provided. Chamfer distance, F-score, completeness and accuracy are computed from inter-method comparison (classical vs neural alignment).
+                  </Alert>
+                  <MetricGrid
+                    keys={['inter_method_f_score', 'inter_method_chamfer_distance', 'inter_method_completeness_pct', 'inter_method_accuracy', 'inter_method_alignment_fitness']}
+                    classical={results.classical}
+                    neural={results.neural}
+                    className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+                  />
+                </>
+              ) : (
+                <MetricGrid
+                  keys={['runtime_sec', 'point_count', 'registration_ratio_pct', 'reprojection_error_px', 'floating_artifact_pct']}
+                  classical={results.classical}
+                  neural={results.neural}
+                  className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+                />
+              )}
+            </>
           )}
           {job && !hasBoth && (
             <Alert tone="info" title="This experiment has a single method">
